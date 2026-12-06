@@ -6,6 +6,9 @@
 int carregarMapa(const char *nomeArquivo, Jogo *j, int nivelDesejado) {
     FILE *ficheiro = fopen(nomeArquivo, "r");
     if (ficheiro == NULL) {
+        ficheiro = fopen("mapas/fases.txt", "r");
+    }
+    if (ficheiro == NULL) {
         strcpy(j->mensagem, "Nao foi possivel abrir o arquivo de mapa.");
         return 0;
     }
