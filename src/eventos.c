@@ -1,9 +1,10 @@
 #include <raylib.h>
-#include <string.h> // Para usar strcpy() nas mensagens
+#include <string.h>
+#include <stdlib.h>
+#include <time.h>
 #include "jogo.h"
 
-// Verifica em qual letra o jogador pisou e aplica a regra
-void processarCasa(Jogo *j) {
+void processarCasa(Jogo *j, int *resultado) {
     char casaAtual = j->mapa[j->linhaJ][j->colunaJ];
 
     if (casaAtual == 'C') {
@@ -21,7 +22,7 @@ void processarCasa(Jogo *j) {
     }
     else if (casaAtual == 'E') {
         int sorteio = rand() % 4;
-        j->mapa[j->linhaJ][j->colunaJ] = '.'; // Apaga o 'E' antes de um eventual teleporte
+        j->mapa[j->linhaJ][j->colunaJ] = '.';
 
         switch (sorteio) {
             case 0:
@@ -47,29 +48,30 @@ void processarCasa(Jogo *j) {
     else if (casaAtual == 'S') {
         strcpy(j->mensagem, "Chegou na saida!");
     }
-    else {
-        strcpy(j->mensagem, "Caminho livre...");
+    else if (casaAtual == 'V') {
+        *resultado = DERROTA;
+        strcpy(j->mensagem, "Caiu no buraco!");
+    }
+    else if (casaAtual == 'b') {
+        strcpy(j->mensagem, "Passou pelo buraco tampado!");
     }
 
-    if (casaAtual != 'S' && casaAtual != 'E') {
+    if (casaAtual != 'S' && casaAtual != 'E' && casaAtual != 'b' && casaAtual != 'V') {
         j->mapa[j->linhaJ][j->colunaJ] = '.';
     }
 }
 
-// Retorna 1 (Verdadeiro) se pisou na saída, e 0 (Falso) caso contrário
 int chegouNaSaida(Jogo *j) {
-    if(j->mapa[j->linhaJ][j->colunaJ] == 'S') {
+    if (j->mapa[j->linhaJ][j->colunaJ] == 'S') {
         return 1;
     }
     return 0;
 }
 
-// Monta a tela de fim de jogo
 int mostrarFimDeJogo(Jogo *j, int resultado) {
     int escolheu = 0;
     int opcao = 0;
 
-    // Sub-laço: mantém a tela ativa até o jogador pressionar R ou Q
     while (escolheu == 0) {
         BeginDrawing();
         ClearBackground(RAYWHITE);
@@ -80,38 +82,52 @@ int mostrarFimDeJogo(Jogo *j, int resultado) {
         }
         else if (resultado == DERROTA) {
             DrawText("DERROTA", 100, 100, 80, RED);
-            DrawText("Sua energia acabou...", 100, 190, 30, MAROON);
+            if (j->mapa[j->linhaJ][j->colunaJ] == 'V') {
+                DrawText("Voce caiu no buraco...", 100, 190, 30, MAROON);
+            }
+            else if (j->energia < 1) {
+                DrawText("Sua energia acabou...", 100, 190, 30, MAROON);
+            }
         }
         else if (resultado == DESISTENCIA) {
             DrawText("DESISTENCIA", 100, 100, 80, ORANGE);
             DrawText("Voce abandonou a expedicao.", 100, 190, 30, DARKGRAY);
         }
-        
-        // Placar Final
-        DrawText(TextFormat("Explorador: %s", j->nomeJogador), 100, 250, 25, DARKBLUE);
-        DrawText(TextFormat("Energia restante: %d", j->energia), 100, 290, 25, BLACK);
-        DrawText(TextFormat("Cristais coletados: %d", j->cristais), 100, 325, 25, BLACK);
-        DrawText(TextFormat("Turnos gastos: %d", j->turnos), 100, 360, 25, BLACK);
 
-        DrawText("O que deseja fazer?", 100, 430, 30, BLACK);
-        DrawText("Pressione [R] para Reiniciar ou [Q] para Sair", 100, 470, 20, GRAY);
+        DrawText(TextFormat("Explorador: %s", j->nomeJogador), 100, 250, 25, DARKBLUE);
+        DrawText(TextFormat("Fase alcancada: %d", j->nivel), 100, 285, 25, BLACK);
+        DrawText(TextFormat("Energia restante: %d", j->energia), 100, 320, 25, BLACK);
+        DrawText(TextFormat("Cristais coletados: %d / %d", j->cristais, j->minimoCristais), 100, 355, 25, BLACK);
+        DrawText(TextFormat("Turnos gastos: %d", j->turnos), 100, 390, 25, BLACK);
+
+        DrawText("O que deseja fazer?", 100, 445, 30, BLACK);
+
+        if (resultado == DERROTA) {
+            DrawText("Pressione [R] para Reiniciar esta Fase", 100, 485, 20, DARKGREEN);
+            DrawText("Pressione [N] para Novo Jogo ou [Q] para Sair", 100, 515, 20, GRAY);
+        } else {
+            DrawText("Pressione [R] para Reiniciar ou [Q] para Sair", 100, 485, 20, GRAY);
+        }
 
         EndDrawing();
 
-        // Aguarda a resposta do teclado
-        if (IsKeyPressed(KEY_R)) {
-            opcao = 1; // 1 = reiniciar
+        if (resultado == DERROTA && IsKeyPressed(KEY_R)) {
+            opcao = 2;
             escolheu = 1;
+        } else if ((resultado != DERROTA && IsKeyPressed(KEY_R)) ||
+                   (resultado == DERROTA && IsKeyPressed(KEY_N))) {
+            opcao = 1;
+            escolheu = 1;
+            j->nivel = 1;
         } else if (IsKeyPressed(KEY_Q)) {
-            opcao = 0; // 0 = sair do jogo
+            opcao = 0;
             escolheu = 1;
         }
 
-        // Proteção caso o jogador clique no "X" da janela
         if (WindowShouldClose()) {
             return 0;
         }
     }
-    
+
     return opcao;
 }

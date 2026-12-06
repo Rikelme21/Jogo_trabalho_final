@@ -10,31 +10,44 @@ gcc -std=c11 -Wall -Wextra *.c -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 */ 
 
 #include <raylib.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
 #include "jogo.h"
 
-int main() {
-    int resultado = TELA_INICIAL; 
+int main(void) {
+    int resultado = TELA_INICIAL;
     int reiniciar = 0;
-    int qtdLetras = 0; 
+    int qtdLetras = 0;
     Jogo jogo;
 
     // Inicia no Nível 1 (carregarMapa já define jogo.energia e jogo.minimoCristais)
-    jogo.nivel = 1; 
-    if (carregarMapa("fases.txt", &jogo, jogo.nivel) == 0) return 1; 
-    
+    jogo.nivel = 1;
+    jogo.mensagem[0] = '\0';
+    if (carregarMapa("fases.txt", &jogo, jogo.nivel) == 0) {
+        printf("Erro ao carregar fases.txt: %s\n", jogo.mensagem);
+        return 1;
+    }
+
     jogo.cristais = 0;
     jogo.turnos = 0;
-    jogo.nomeJogador[0] = '\0'; 
+    jogo.nomeJogador[0] = '\0';
     strcpy(jogo.mensagem, "Explore a ilha!");
-    InitWindow(1280, 720, "Expedicao na Ilha dos Algoritmos");
+
+    // Dimensiona a janela conforme o mapa (mínimo 1280x720)
+    int larguraJanela = (jogo.colunas * 41) + 430;
+    int alturaJanela = (jogo.linhas * 41) + 80;
+    if (larguraJanela < 1280) larguraJanela = 1280;
+    if (alturaJanela < 720) alturaJanela = 720;
+
+    InitWindow(larguraJanela, alturaJanela, "Expedicao na Ilha dos Algoritmos");
+    SetExitKey(KEY_NULL);
     SetTargetFPS(30);
     srand(time(NULL));
 
-    while (!WindowShouldClose()) { 
-        
+    while (!WindowShouldClose()) {
+
         // TELA INICIAL (MENU)
         if (resultado == TELA_INICIAL) {
             int teclaChar = GetCharPressed();
@@ -44,7 +57,7 @@ int main() {
                     jogo.nomeJogador[qtdLetras + 1] = '\0';
                     qtdLetras++;
                 }
-                teclaChar = GetCharPressed(); 
+                teclaChar = GetCharPressed();
             }
 
             if (IsKeyPressed(KEY_BACKSPACE)) {
@@ -54,43 +67,63 @@ int main() {
             }
 
             if (IsKeyPressed(KEY_ENTER) && qtdLetras > 0) {
-                resultado = EM_ANDAMENTO; 
+                resultado = EM_ANDAMENTO;
             }
 
             BeginDrawing();
             ClearBackground(RAYWHITE);
-            
+
             DrawText("EXPEDICAO NA ILHA DOS ALGORITMOS", 350, 150, 30, DARKBLUE);
             DrawText("Para comecar a aventura, digite o seu nome:", 350, 250, 20, DARKGRAY);
-            
+
             DrawRectangle(350, 280, 400, 40, LIGHTGRAY);
             DrawText(jogo.nomeJogador, 360, 290, 20, BLACK);
-            
+
             if (qtdLetras < 20) {
                 DrawText("_", 360 + MeasureText(jogo.nomeJogador, 20), 290, 20, DARKGRAY);
             }
 
             if (qtdLetras > 0) DrawText("Pressione [ENTER] para Jogar", 350, 350, 20, GREEN);
             else DrawText("Aguardando nome...", 350, 350, 20, GRAY);
-            
+
             EndDrawing();
-            
-            continue; 
+
+            continue;
         }
-        
+
         // ESTADO 2: JOGO EM ANDAMENTO
         int comando = GetKeyPressed();
 
+        // Reinicia o jogo completo (volta para a tela inicial e Fase 1)
         if (reiniciar == 1) {
-            jogo.nivel = 1; 
-            carregarMapa("fases.txt", &jogo, jogo.nivel);
+            jogo.nivel = 1;
+            if (carregarMapa("fases.txt", &jogo, jogo.nivel) == 0) {
+                CloseWindow();
+                printf("Erro ao recarregar fases.txt: %s\n", jogo.mensagem);
+                return 1;
+            }
             jogo.cristais = 0;
             jogo.turnos = 0;
             strcpy(jogo.mensagem, "O jogo recomecou!");
-            
-            resultado = TELA_INICIAL; 
+
+            resultado = TELA_INICIAL;
             jogo.nomeJogador[0] = '\0';
             qtdLetras = 0;
+            reiniciar = 0;
+            continue;
+        }
+
+        // Reinicia apenas a fase atual (mantém nome do jogador e nível)
+        if (reiniciar == 2) {
+            if (carregarMapa("fases.txt", &jogo, jogo.nivel) == 0) {
+                CloseWindow();
+                printf("Erro ao reiniciar fase: %s\n", jogo.mensagem);
+                return 1;
+            }
+            jogo.cristais = 0;
+            strcpy(jogo.mensagem, "Fase reiniciada!");
+
+            resultado = EM_ANDAMENTO;
             reiniciar = 0;
             continue;
         }
@@ -102,10 +135,10 @@ int main() {
                 comando == KEY_RIGHT || comando == KEY_D) {
                 if (movimentoValido(&jogo, comando) == 1) {
                     if (jogo.energia > 0) {
-                        moverJogador(&jogo.linhaJ, &jogo.colunaJ, comando); 
-                        jogo.energia--;     
-                        jogo.turnos++;      
-                        processarCasa(&jogo); 
+                        moverJogador(&jogo.linhaJ, &jogo.colunaJ, comando);
+                        jogo.energia--;
+                        jogo.turnos++;
+                        processarCasa(&jogo, &resultado);
                     }
                 }
             }
@@ -114,12 +147,12 @@ int main() {
             // Verifica VITÓRIA / avanço de fase antes da derrota
             if (chegouNaSaida(&jogo)) {
                 if (jogo.cristais >= jogo.minimoCristais) {
-                    jogo.nivel++; 
+                    jogo.nivel++;
                     if (carregarMapa("fases.txt", &jogo, jogo.nivel) == 1) {
                         jogo.cristais = 0;
                         strcpy(jogo.mensagem, "Avancou de Fase!");
                     } else {
-                        resultado = VITORIA; 
+                        resultado = VITORIA;
                     }
                 } else {
                     strcpy(jogo.mensagem, "Faltam cristais!");
@@ -135,14 +168,18 @@ int main() {
         if (resultado == EM_ANDAMENTO) {
             BeginDrawing();
             ClearBackground(RAYWHITE);
-            desenharJogo(&jogo);       
+            desenharJogo(&jogo);
             EndDrawing();
         } else {
-            if (mostrarFimDeJogo(&jogo, resultado) == 1) reiniciar = 1;
-            else break;
+            int acaoFim = mostrarFimDeJogo(&jogo, resultado);
+            if (acaoFim == 1 || acaoFim == 2) {
+                reiniciar = acaoFim;
+            } else {
+                break;
+            }
         }
     }
 
-    CloseWindow(); 
+    CloseWindow();
     return 0;
 }
