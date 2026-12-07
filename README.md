@@ -4,7 +4,7 @@ Trabalho Final da disciplina **INF01202 - Algoritmos e Programação** (UFRGS).
 
 **Integrantes da dupla:**
 * Rikelme Urbano Marques - Cartão: 00619691
-*  - Cartão: 
+* Arthur Martins de Souza  - Cartão: 00618822
 
 ---
 
